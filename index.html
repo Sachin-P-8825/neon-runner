@@ -1,0 +1,2504 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <title>Neon Horror Runner</title>
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+
+    <style>
+        :root {
+            --bg: #020008;
+            --text: #f9fafb;
+            --muted: #9ca3af;
+            --card: rgba(15, 23, 42, 0.96);
+            --accent: #f97373;
+            --radius-xl: 24px;
+            --shadow-xl: 0 18px 45px rgba(0, 0, 0, 0.85);
+            --hud-z: 120;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at top, #020617, #020008 60%, #000);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-root {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+        }
+
+        #game-container {
+            position: relative;
+            width: min(100%, 900px);
+            height: 100%;
+            background: #020008;
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-xl);
+            overflow: hidden;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+        }
+
+        #ui-layer {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+            pointer-events: none;
+            z-index: var(--hud-z);
+        }
+
+        /* HUD bar */
+        #score-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            pointer-events: auto;
+            min-width: 0;
+        }
+
+        /* Groups */
+        .score-group-left,
+        .score-group-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        /* Chips */
+        .score-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: var(--card);
+            border: 1px solid rgba(148, 163, 184, 0.55);
+            white-space: nowrap;
+        }
+
+        .score-value {
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Icons */
+        .icon-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.6);
+            background: rgba(15, 23, 42, 0.98);
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        /* Desktop behavior */
+        @media (min-width: 769px) {
+            #score-bar {
+                flex-wrap: nowrap;
+            }
+
+            .score-group-left,
+            .score-group-right {
+                flex-wrap: nowrap;
+            }
+
+            .score-group-right {
+                flex-direction: row;
+            }
+        }
+
+        /* Mobile base */
+        @media (max-width: 768px) {
+
+            #game-root {
+                padding: 0;
+            }
+
+            #game-container {
+                width: 100%;
+                height: 100%;
+                border-radius: 0;
+            }
+
+            #score-bar {
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            /* Left group: stats + shield */
+            .score-group-left {
+                flex: 1 1 auto;
+                /*justify-content: center;*/
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .score-group-left .score-chip {
+                font-size: 0.9rem;
+                width: 56px;
+                height: 56px;
+                min-width: 56px;
+                min-height: 56px;
+
+                padding: 0;
+                border-radius: 30%;
+
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+            }
+
+            /* Right group: controls */
+            .score-group-right {
+                flex: 0 0 auto;
+                flex-direction: column;
+                align-items: flex-end;
+                gap: 6px;
+            }
+
+            /* Control container */
+            .score-chip-compact {
+                background: transparent;
+                border: none;
+                padding: 0;
+                box-shadow: none;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            /* Pause = primary */
+            #pauseBtn {
+                width: 38px;
+                height: 38px;
+                font-size: 1rem;
+            }
+
+            /* Audio = secondary */
+            #sfxBtn,
+            #musicBtn {
+                width: 34px;
+                height: 34px;
+                font-size: 0.95rem;
+            }
+        }
+
+        /* Small screens */
+        @media (max-width: 420px) {
+
+            /* Stats stack values under icons */
+            .score-group-left .score-chip {
+                flex-direction: column;
+                align-items: center;
+                gap: 2px;
+                padding: 6px 8px;
+                min-width: 44px;
+            }
+
+            .score-group-left .score-value {
+                font-size: 0.85rem;
+                font-weight: 800;
+                line-height: 1.1;
+            }
+
+            /* Icons above values */
+            .score-chip::before {
+                display: block;
+                margin: 0;
+                font-size: 0.9rem;
+            }
+
+            /* Shield aligns with stats */
+            #shieldChip {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            #shieldStatus {
+                font-size: 0.75rem;
+            }
+
+            /* Tighten spacing */
+            #score-bar {
+                gap: 8px;
+            }
+
+            .score-group-left {
+                gap: 8px;
+            }
+
+            /* Controls remain vertical */
+            .score-group-right {
+                gap: 6px;
+            }
+        }
+
+        /* Icon definitions */
+        .score-chip::before {
+            display: inline-block;
+            font-size: 0.95rem;
+            opacity: 0.9;
+        }
+
+        /* Score */
+        .score-chip:has(#scoreDisplay)::before {
+            content: "⭐";
+        }
+
+        /* Best */
+        .score-chip:has(#bestScoreDisplay)::before {
+            content: "🏆";
+        }
+
+        /* Orbs */
+        .score-chip:has(#orbsDisplay)::before {
+            content: "🟢";
+        }
+
+        /* Shield */
+        #shieldChip::before {
+            content: "🛡️";
+        }
+
+        /* Hide text labels everywhere */
+        .score-label {
+            display: none;
+        }
+
+        /* Shield states */
+        .shield-chip-active {
+            border-color: rgba(74, 222, 128, 0.7);
+            box-shadow: 0 0 14px rgba(34, 197, 94, 0.6);
+        }
+
+        .shield-text-active {
+            color: #bbf7d0;
+        }
+
+        .shield-text-none {
+            color: var(--muted);
+        }
+
+        /* Mobile readability tweaks */
+        @media (max-width: 768px) {
+
+            .score-chip {
+                background: rgba(15, 23, 42, 0.98);
+                backdrop-filter: blur(10px);
+            }
+
+            .score-value {
+                text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+            }
+        }
+
+        /* Panels */
+        .ui-panel {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            max-width: 440px;
+            max-height: calc(100% - 40px);
+            background: rgba(15, 23, 42, 0.95);
+            border-radius: var(--radius-xl);
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            box-shadow: var(--shadow-xl);
+            padding: 22px 24px;
+            overflow-y: auto;
+            pointer-events: auto;
+            z-index: calc(var(--hud-z) + 20);
+        }
+
+        .ui-panel.hidden {
+            display: none;
+        }
+
+        /* Panel text */
+        .ui-title-main {
+            font-size: 1.8rem;
+            font-weight: 800;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        .ui-subtitle {
+            font-size: 0.9rem;
+            color: var(--muted);
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .ui-section-title {
+            font-size: 0.75rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin: 12px 0 6px;
+        }
+
+        /* Rows */
+        .ui-row {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+
+        .gameover-stats {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+        }
+
+        .gameover-stats .score-chip {
+            width: 86px;
+            height: 64px;
+            border-radius: 30px;
+            justify-content: center;
+            text-align: center;
+            padding: 0;
+        }
+
+        .gameover-stats .score-chip>div {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+
+        /* Buttons */
+        .btn {
+            border: none;
+            border-radius: 999px;
+            padding: 10px 18px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            cursor: pointer;
+            background: linear-gradient(135deg, var(--accent), #a855f7);
+            color: #020617;
+            box-shadow: 0 10px 28px rgba(248, 113, 113, 0.6);
+            pointer-events: auto;
+        }
+
+        .btn.secondary {
+            background: #020617;
+            color: var(--text);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.95);
+        }
+
+        .btn.small {
+            padding: 8px 14px;
+            font-size: 0.75rem;
+        }
+
+        /* Pills */
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.96);
+            border: 1px solid rgba(148, 163, 184, 0.6);
+            font-size: 0.7rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 12px;
+        }
+
+        .pill-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+
+        /* Mobile panels */
+        @media (max-width: 768px) {
+            .ui-panel {
+                width: 100%;
+                height: 100%;
+                max-width: none;
+                max-height: none;
+                border-radius: 0;
+                padding: 18px 16px;
+            }
+
+            .ui-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .btn,
+            .btn.small {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+
+        /* Lists */
+        .ui-list {
+            list-style: none;
+            padding-left: 0;
+            margin-bottom: 12px;
+        }
+
+        .ui-list li {
+            position: relative;
+            padding-left: 18px;
+            font-size: 0.85rem;
+            color: var(--text);
+            margin-bottom: 6px;
+        }
+
+        .ui-list li::before {
+            content: "•";
+            position: absolute;
+            left: 4px;
+            color: var(--accent);
+        }
+
+        /* Shop & mission cards */
+        .shop-card,
+        .mission-card {
+            background: rgba(15, 23, 42, 0.96);
+            border-radius: 18px;
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            padding: 12px 14px;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.9);
+            margin-bottom: 10px;
+        }
+
+        .shop-card-title,
+        .mission-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .shop-card-desc,
+        .mission-progress {
+            font-size: 0.8rem;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .shop-card-cost,
+        .shop-card-status {
+            font-size: 0.75rem;
+            color: var(--text);
+            margin-bottom: 6px;
+        }
+
+        /* Shop sections */
+        .shop-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .shop-orbs-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        /* Missions preview */
+        .shop-missions-preview .mission-item {
+            background: rgba(15, 23, 42, 0.92);
+            border-radius: 14px;
+            padding: 10px 12px;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+        }
+
+        /* Daily rewards */
+        .daily-grid {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 6px;
+        }
+
+        .daily-day {
+            min-width: 110px;
+            background: rgba(15, 23, 42, 0.96);
+            border-radius: 16px;
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            padding: 8px 10px;
+            font-size: 0.75rem;
+        }
+
+        .daily-day-today {
+            border-color: var(--accent);
+        }
+
+        /* Mobile tightening */
+        @media (max-width: 768px) {
+
+            .shop-orbs-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .daily-grid {
+                gap: 6px;
+            }
+        }
+
+        /* Ability bar */
+        #ability-bar {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            display: none;
+            gap: 10px;
+            pointer-events: auto;
+            z-index: calc(var(--hud-z) + 5);
+        }
+
+        .ability-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.96);
+            border: 1px solid rgba(148, 163, 184, 0.5);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.85);
+        }
+
+        .ability-btn.cooldown {
+            opacity: 0.45;
+            pointer-events: none;
+        }
+
+        /* Tutorial overlay */
+        .tutorial-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.75);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: calc(var(--hud-z) + 30);
+            pointer-events: auto;
+        }
+
+        .tutorial-card {
+            max-width: 360px;
+            background: rgba(15, 23, 42, 0.98);
+            border-radius: var(--radius-xl);
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            padding: 20px 22px;
+            text-align: center;
+            box-shadow: var(--shadow-xl);
+        }
+
+        .tutorial-text {
+            font-size: 0.9rem;
+            color: var(--text);
+            margin-bottom: 14px;
+        }
+
+        /* Utilities */
+        .hidden {
+            display: none !important;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* Mobile adjustments */
+        @media (max-width: 768px) {
+
+            #ability-bar {
+                bottom: max(12px, env(safe-area-inset-bottom));
+                gap: 8px;
+            }
+
+            .ability-btn {
+                width: 40px;
+                height: 40px;
+                border-radius: 12px;
+                font-size: 0.95rem;
+            }
+
+            .tutorial-card {
+                width: calc(100% - 32px);
+                max-width: none;
+            }
+        }
+
+        /* scroll bar */
+        .daily-grid::-webkit-scrollbar {
+            height: 6px;
+        }
+
+        .daily-grid::-webkit-scrollbar-track {
+            background: rgba(2, 6, 23, 0.6);
+        }
+
+        .daily-grid::-webkit-scrollbar-thumb {
+            background: rgba(168, 85, 247, 0.7);
+            border-radius: 6px;
+        }
+    </style>
+
+</head>
+
+<body>
+    <div id="game-root">
+        <div id="game-container">
+            <canvas id="gameCanvas" aria-label="Game canvas" tabindex="0"></canvas>
+
+            <!-- HUD / overlay layer (pointer-events handled so canvas receives touches) -->
+            <div id="ui-layer" aria-hidden="false">
+
+                <!-- TOP HUD (score, best, orbs, shield, audio, settings) -->
+                <div id="score-bar" role="region" aria-label="Heads up display">
+                    <div class="score-group-left">
+                        <div class="score-chip">
+                            <div>
+                                <div class="score-label">Score</div>
+                                <div class="score-value" id="scoreDisplay">0</div>
+                            </div>
+                        </div>
+
+                        <div class="score-chip">
+                            <div>
+                                <div class="score-label">Best</div>
+                                <div class="score-value" id="bestScoreDisplay">0</div>
+                            </div>
+                        </div>
+
+                        <div class="score-chip">
+                            <div>
+                                <div class="score-label">Orbs</div>
+                                <div class="score-value" id="orbsDisplay">0</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="score-group-right">
+                        <div class="score-chip" id="shieldChip">
+                            <div>
+                                <div class="score-label">Shield</div>
+                                <div class="score-value shield-text-none" id="shieldStatus">None</div>
+                            </div>
+                        </div>
+
+                        <div class="score-chip score-chip-compact">
+                            <button class="icon-btn" id="pauseBtn" title="Pause" aria-label="Pause">⏸</button>
+                            <button class="icon-btn" id="sfxBtn" title="Toggle sound effects"
+                                aria-label="Toggle SFX">🔊</button>
+                            <button class="icon-btn" id="musicBtn" title="Toggle music"
+                                aria-label="Toggle music">🎵</button>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- Panels (only one visible at a time) -->
+
+                <!-- MAIN MENU -->
+                <div class="ui-panel" id="menuPanel" role="dialog" aria-modal="true" aria-label="Main menu">
+                    <div id="loadingHint" style="
+margin-top: 16px;
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:0.85rem;
+color:#9ca3af;
+pointer-events:none;
+">
+                        Tap Play to Begin
+                    </div>
+                    <h1 class="ui-title-main">Neon Horror Runner</h1>
+                    <p class="ui-subtitle">Drift through a corrupted neon void, harvest toxic orbs, and dodge cursed
+                        shards.</p>
+
+                    <div class="ui-row" style="margin-top:14px;">
+                        <button class="btn" id="playBtn">Play</button>
+                        <button class="btn secondary" id="howToBtn">How to Play</button>
+                    </div>
+
+                    <div class="ui-row" style="margin-top:12px;">
+                        <button class="btn secondary small" id="settingsFromMenuBtn">Settings</button>
+                    </div>
+
+                    <div class="ui-row" style="margin-top:14px;">
+                        <button class="btn secondary small" id="shopFromMenuBtn">Shop / Hangar</button>
+                    </div>
+
+                </div>
+
+                <!-- HOW TO PLAY -->
+                <div class="ui-panel hidden" id="howToPanel" role="dialog" aria-modal="true">
+                    <div class="ui-section-title">How to Play</div>
+                    <ul class="ui-list">
+                        <li>Move your ship to <strong>collect green orbs</strong>. Each orb gives score and currency.
+                        </li>
+                        <li>Red shards are deadly – touching them without a shield ends the run.</li>
+                        <li>Violet shield sigils give a temporary shield that blocks one hit.</li>
+                        <li>Use shield charges from the bottom-left button when things get too tight.</li>
+                    </ul>
+
+                    <div class="ui-section-title" style="margin-top:10px;">Scoring</div>
+                    <ul class="ui-list">
+                        <li>Each orb: <strong>+10</strong> score.</li>
+                        <li>Score slowly increases the longer you survive.</li>
+                        <li>Your best score is saved on this device.</li>
+                    </ul>
+
+                    <div class="ui-row" style="margin-top:16px;">
+                        <button class="btn small" id="howToBackBtn">Back</button>
+                    </div>
+                </div>
+
+                <!-- SETTINGS -->
+                <div class="ui-panel hidden" id="settingsPanel" role="dialog" aria-modal="true">
+                    <div class="ui-section-title" style="margin-top:12px;">Controls (Mobile)</div>
+                    <div class="ui-row">
+                        <button class="btn small control-btn" data-control="drag">Drag (Cursor-style)</button>
+                        <button class="btn small secondary control-btn" data-control="dpad">On-screen Joystick
+                            (Floating)</button>
+                    </div>
+
+                    <p class="ui-subtitle">
+                        Survive the corrupted neon void.
+                    </p>
+
+                    <div class="ui-row" style="margin-top:16px;">
+                        <button class="btn small" id="settingsCloseBtn">Close</button>
+                    </div>
+                </div>
+
+                <!-- PAUSE PANEL -->
+                <div class="ui-panel hidden" id="pausePanel" role="dialog" aria-modal="true">
+                    <div class="pill"><span class="pill-dot"></span> Paused</div>
+                    <h1 class="ui-title-main">Run Paused</h1>
+                    <p class="ui-subtitle">Take a breath. The void will wait.</p>
+
+                    <div class="ui-row"><button class="btn" id="resumeBtn">Resume</button></div>
+
+                    <div class="ui-row" style="margin-top:12px;">
+                        <button class="btn secondary small" id="pauseShopBtn">Shop / Hangar</button>
+                        <button class="btn secondary small" id="pauseSettingsBtn">Settings</button>
+                        <button class="btn secondary small" id="pauseToMenuBtn">Main Menu</button>
+                    </div>
+                </div>
+
+                <!-- SHOP / HANGAR -->
+                <div class="ui-panel hidden" id="shopPanel" role="dialog" aria-modal="true">
+                    <h1 class="ui-title-main">Hangar & Shop</h1>
+                    <p class="ui-subtitle">Spend orbs on new hulls, upgrades, and shield charges.</p>
+
+                    <div class="shop-orbs-row">
+                        <div class="score-chip">
+                            <div>
+                                <div class="score-label">Your Orbs</div>
+                                <div class="score-value" id="shopOrbsDisplay">0</div>
+                            </div>
+                        </div>
+                        <button class="btn small" id="rewardedOrbsBtn">+100 Orbs 📺</button>
+                    </div>
+
+                    <div class="ui-section-title" style="margin-top:16px;">Skins</div>
+                    <div id="skinsList" class="shop-section"></div>
+
+                    <div class="ui-section-title">Upgrades</div>
+                    <div id="upgradesList" class="shop-section"></div>
+
+                    <div class="ui-section-title">Shield Charges</div>
+                    <div id="consumablesList" class="shop-section"></div>
+
+                    <div class="ui-section-title">Missions</div>
+                    <div id="missionsPreviewList" class="shop-section shop-missions-preview"></div>
+
+                    <div class="ui-section-title">Mission Details</div>
+                    <div id="missionsFullList" class="shop-section shop-missions-full"></div>
+
+                    <div class="ui-row" style="margin-top:12px;">
+                        <button class="btn secondary small" id="dailyFromShopBtn">
+                            Daily Rewards
+                        </button>
+                    </div>
+
+                    <div class="ui-row" style="margin-top:16px;">
+                        <button class="btn small" id="shopCloseBtn">Close</button>
+                    </div>
+                </div>
+
+                <!-- DAILY REWARDS -->
+                <div class="ui-panel hidden" id="dailyPanel" role="dialog" aria-modal="true">
+                    <h1 class="ui-title-main">Daily Rewards</h1>
+                    <p class="ui-subtitle" id="dailyHintText">Claim today's reward.</p>
+
+                    <div id="dailyGrid" class="daily-grid"></div>
+
+                    <div class="ui-row" style="margin-top:16px;">
+                        <button class="btn" id="claimDailyBtn">Claim Today</button>
+                        <button class="btn secondary small" id="dailyCloseBtn">Close</button>
+                    </div>
+                </div>
+
+                <!-- GAME OVER -->
+                <div class="ui-panel hidden" id="gameOverPanel" role="dialog" aria-modal="true">
+                    <div class="pill"><span class="pill-dot"></span> Run Terminated</div>
+                    <h1 class="ui-title-main">You Were Consumed</h1>
+
+                    <p class="ui-subtitle" id="finalScoreText">You scored 0 points.</p>
+
+                    <div class="gameover-stats">
+                        <div class="score-chip small">
+                            <div>
+                                <div class="score-value" id="goBestScore">0</div>
+                                <div class="gameover-stat-label">Best</div>
+                            </div>
+                        </div>
+                        <div class="score-chip small">
+                            <div>
+                                <div class="score-value" id="goRunOrbs">0</div>
+                                <div class="gameover-stat-label">Orbs</div>
+                            </div>
+                        </div>
+
+                        <div class="score-chip small">
+                            <div>
+                                <div class="score-value" id="goRunTime">0s</div>
+                                <div class="gameover-stat-label">Time</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ui-row" style="margin-top:12px;"><button class="btn" id="reviveBtn">Revive 📺</button>
+                    </div>
+
+                    <div class="ui-row" style="margin-top:10px;">
+                        <button class="btn secondary" id="restartBtn">Restart</button>
+                        <button class="btn secondary small" id="shopFromGameOverBtn">Shop</button>
+                        <button class="btn secondary small" id="backToMenuBtn">Main Menu</button>
+                    </div>
+                </div>
+
+                <!-- TUTORIAL OVERLAY -->
+                <div id="tutorialOverlay" class="tutorial-overlay hidden" role="note">
+                    <div class="tutorial-box">
+                        <div class="tutorial-title">Move & Survive</div>
+                        <p class="tutorial-text">Drag or use the floating joystick to move.<br>Collect green orbs. Avoid
+                            red shards.</p>
+                    </div>
+                </div>
+
+            </div> <!-- end ui-layer -->
+
+            <div id="ability-bar">
+                <button id="shieldAbilityBtn" class="ability-btn">
+                    <span class="ability-icon">🛡</span>
+                    <span class="ability-count" id="shieldAbilityCount">x0</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            // Neon Horror Runner — Complete JavaScript (full, integrated version)
+            const canvas = document.getElementById("gameCanvas");
+            const ctx = canvas.getContext("2d");
+
+            // UI refs
+            const uiLayer = document.getElementById("ui-layer");
+            const menuPanel = document.getElementById("menuPanel");
+            const loadingHint = document.getElementById("loadingHint");
+            const howToPanel = document.getElementById("howToPanel");
+            const settingsPanel = document.getElementById("settingsPanel");
+            const pausePanel = document.getElementById("pausePanel");
+            const gameOverPanel = document.getElementById("gameOverPanel");
+            const shopPanel = document.getElementById("shopPanel");
+            const dailyPanel = document.getElementById("dailyPanel");
+            const tutorialOverlay = document.getElementById("tutorialOverlay");
+
+            const playBtn = document.getElementById("playBtn");
+            const howToBtn = document.getElementById("howToBtn");
+            const howToBackBtn = document.getElementById("howToBackBtn");
+            const shopFromMenuBtn = document.getElementById("shopFromMenuBtn");
+
+            const settingsFromMenuBtn = document.getElementById("settingsFromMenuBtn");
+
+            const scoreDisplay = document.getElementById("scoreDisplay");
+            const bestScoreDisplay = document.getElementById("bestScoreDisplay");
+            const orbsDisplay = document.getElementById("orbsDisplay");
+            const shieldStatusEl = document.getElementById("shieldStatus");
+            const shieldChipEl = document.getElementById("shieldChip");
+            const sfxBtn = document.getElementById("sfxBtn");
+            const musicBtn = document.getElementById("musicBtn");
+            const pauseBtn = document.getElementById("pauseBtn");
+
+            const shieldAbilityBtn = document.getElementById("shieldAbilityBtn");
+            const shieldAbilityCountEl = document.getElementById("shieldAbilityCount");
+            const abilityBar = document.getElementById("ability-bar");
+
+            const controlButtons = document.querySelectorAll(".control-btn");
+            const settingsCloseBtn = document.getElementById("settingsCloseBtn");
+
+            const resumeBtn = document.getElementById("resumeBtn");
+            const pauseShopBtn = document.getElementById("pauseShopBtn");
+            const pauseSettingsBtn = document.getElementById("pauseSettingsBtn");
+            const pauseToMenuBtn = document.getElementById("pauseToMenuBtn");
+
+            const finalScoreText = document.getElementById("finalScoreText");
+            const goBestScore = document.getElementById("goBestScore");
+            const goRunOrbs = document.getElementById("goRunOrbs");
+            const goRunTime = document.getElementById("goRunTime");
+            const reviveBtn = document.getElementById("reviveBtn");
+            const restartBtn = document.getElementById("restartBtn");
+            const backToMenuBtn = document.getElementById("backToMenuBtn");
+            const shopFromGameOverBtn = document.getElementById("shopFromGameOverBtn");
+
+            const shopOrbsDisplay = document.getElementById("shopOrbsDisplay");
+            const rewardedOrbsBtn = document.getElementById("rewardedOrbsBtn");
+            const skinsList = document.getElementById("skinsList");
+            const upgradesList = document.getElementById("upgradesList");
+            const consumablesList = document.getElementById("consumablesList");
+            const missionsPreviewList = document.getElementById("missionsPreviewList");
+            const missionsFullList = document.getElementById("missionsFullList");
+            const shopCloseBtn = document.getElementById("shopCloseBtn");
+
+            const dailyGrid = document.getElementById("dailyGrid");
+            const claimDailyBtn = document.getElementById("claimDailyBtn");
+            const dailyHintText = document.getElementById("dailyHintText");
+            const dailyCloseBtn = document.getElementById("dailyCloseBtn");
+            const UI_TOP_OFFSET = 96; // px, safe for all phones
+
+            const dailyFromShopBtn = document.getElementById("dailyFromShopBtn");
+
+            dailyFromShopBtn.onclick = () => {
+                hideAllPanels();
+                showPanel("dailyPanel");
+                buildDailyUI();
+            };
+
+            // Game state
+            const GAME_STATE = { MENU: "menu", PLAYING: "playing", PAUSED: "paused", GAME_OVER: "gameover" };
+            let state = GAME_STATE.MENU;
+            let hasTouch = false;
+
+            const world = { width: 900, height: 600 };
+
+            const CONTROL_SCHEMES = { drag: "drag", dpad: "dpad" };
+
+            // storage keys & defaults
+            const STORAGE_KEYS = { bestScore: "neon_horror_runner_v1_best_score", meta: "neon_horror_runner_v1_meta" };
+            const defaultMeta = {
+                totalOrbs: 0, shieldCharges: 0, startShieldLevel: 0, magnetLevel: 0,
+                ownedSkins: ["default"], selectedSkin: "default",
+                controlScheme: "dpad", tutorialSeen: false,
+                dailyDayIndex: 0, dailyLastClaimDate: null,
+                missions: [
+                    { id: "orbs_in_run", type: "bestOrbsInRun", target: 80, bestValue: 0, rewardOrbs: 50, claimed: false, title: "Orb Hoarder", description: "Collect 80 orbs in one run." },
+                    { id: "survive_time", type: "bestTime", target: 60, bestValue: 0, rewardOrbs: 40, claimed: false, title: "Night Survivor", description: "Survive 60 seconds in one run." },
+                    { id: "shields_picked", type: "totalShields", target: 10, bestValue: 0, rewardOrbs: 30, claimed: false, title: "Shield Hunter", description: "Pick up 10 shields total." }
+                ],
+                totalShieldsPicked: 0,
+            };
+            const MAGNET_CONFIG = {
+                radius: [0, 100, 140, 170],
+                strength: [0, 160, 240, 320]
+            };
+
+            const ENEMY_FLOW = {
+                gapPortrait: 110,
+                gapLandscape: 85,
+                windowFactor: 0.9
+            };
+            const SAFE_LANE = {
+                x: 0,
+                width: 0,
+                timer: 0
+            };
+
+            function loadMeta() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEYS.meta);
+                    if (!raw) return JSON.parse(JSON.stringify(defaultMeta));
+                    return { ...defaultMeta, ...JSON.parse(raw) };
+                } catch { return JSON.parse(JSON.stringify(defaultMeta)); }
+            }
+            function saveMeta() { try { localStorage.setItem(STORAGE_KEYS.meta, JSON.stringify(meta)); } catch { } }
+
+            function loadBestScore() {
+                try { const raw = localStorage.getItem(STORAGE_KEYS.bestScore); return raw ? Math.max(0, Number(raw) || 0) : 0; } catch { return 0; }
+            }
+            function saveBestScore(value) { bestScore = Math.max(bestScore, value); try { localStorage.setItem(STORAGE_KEYS.bestScore, String(bestScore)); } catch { } }
+
+            let meta = loadMeta();
+            let bestScore = loadBestScore();
+
+            // initial UI values
+            bestScoreDisplay.textContent = bestScore.toString();
+            orbsDisplay.textContent = meta.totalOrbs.toString();
+            shieldAbilityCountEl.textContent = "x" + meta.shieldCharges;
+
+            // Canvas resize
+            const joystick = { active: false, pointerId: null, cx: 0, cy: 0, dx: 0, dy: 0, vx: 0, vy: 0, maxRadius: Math.min(window.innerWidth, window.innerHeight) * 0.18 };
+            function resizeCanvas() {
+                if (!canvas) return;
+                const rect = canvas.getBoundingClientRect();
+                const scale = Math.min(2, window.devicePixelRatio || 1);
+                canvas.width = Math.max(320, Math.floor(rect.width * scale));
+                canvas.height = Math.max(240, Math.floor(rect.height * scale));
+                ctx.setTransform(scale, 0, 0, scale, 0, 0);
+                world.width = rect.width;
+                world.height = rect.height;
+
+                joystick.maxRadius = Math.min(window.innerWidth, window.innerHeight) * 0.18;
+            }
+            window.addEventListener("keydown", (e) => {
+                if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+
+            window.addEventListener("resize", resizeCanvas);
+            window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 120));
+            resizeCanvas();
+            canvas.style.width = "100%";
+            canvas.style.height = "100%";
+
+            document.addEventListener("visibilitychange", () => {
+                if (document.hidden) {
+                    if (state === GAME_STATE.PLAYING) {
+                        setState(GAME_STATE.PAUSED);
+                        stopBackgroundMusic();
+                    }
+                } else {
+                    setTimeout(resizeCanvas, 60);
+                }
+            });
+            document.addEventListener("touchend", () => {
+                const ctx = getAudioCtx();
+                if (ctx && ctx.state === "suspended") {
+                    ctx.resume();
+                }
+            }, { once: true });
+
+            document.addEventListener("pointerdown", () => {
+                const ctxA = getAudioCtx();
+                if (ctxA && ctxA.state === "suspended") {
+                    ctxA.resume().then(() => {
+                        if (isMusicEnabled && (state === GAME_STATE.PLAYING || state === GAME_STATE.PAUSED)) {
+                            startBackgroundMusic();
+                        }
+                    });
+                }
+            }, { once: true });
+
+            // audio helpers (safe)
+            let audioCtx = null, isSfxMuted = false, isMusicEnabled = true, bgGain = null, bgOscillators = [];
+
+            function getAudioCtx() { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; audioCtx = new AC(); } return audioCtx; }
+            function playTone({ freq = 440, duration = 0.18, type = "sine", volume = 0.2, pitchSlide = 0 }) {
+                if (isSfxMuted) return;
+                const ctxA = getAudioCtx(); if (!ctxA) return;
+                if (ctxA.state === "suspended") ctxA.resume();
+                const osc = ctxA.createOscillator(), gain = ctxA.createGain();
+                osc.type = type; osc.frequency.setValueAtTime(freq, ctxA.currentTime);
+                if (pitchSlide !== 0) osc.frequency.linearRampToValueAtTime(freq + pitchSlide, ctxA.currentTime + duration);
+                gain.gain.setValueAtTime(volume, ctxA.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, ctxA.currentTime + duration);
+                osc.connect(gain); gain.connect(ctxA.destination); osc.start(); osc.stop(ctxA.currentTime + duration);
+            }
+            function startBackgroundMusic() {
+                if (!isMusicEnabled) return;
+                const ctxA = getAudioCtx(); if (!ctxA) return; if (ctxA.state === "suspended") ctxA.resume();
+                if (bgOscillators.length > 0 && bgGain) return;
+                bgGain = ctxA.createGain(); bgGain.gain.value = 0.03;
+                const osc1 = ctxA.createOscillator(), osc2 = ctxA.createOscillator(), osc3 = ctxA.createOscillator();
+                osc1.type = "sine"; osc2.type = "sine"; osc3.type = "triangle"; osc1.frequency.value = 140; osc2.frequency.value = 210; osc3.frequency.value = 280;
+                const filter = ctxA.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 1200; filter.Q.value = 0.7;
+                osc1.connect(filter); osc2.connect(filter); osc3.connect(filter); filter.connect(bgGain); bgGain.connect(ctxA.destination);
+                const now = ctxA.currentTime; bgGain.gain.setValueAtTime(0.0, now); bgGain.gain.linearRampToValueAtTime(0.03, now + 1.8);
+                osc1.start(); osc2.start(); osc3.start();
+                bgOscillators = [osc1, osc2, osc3, filter];
+            }
+
+            function stopBackgroundMusic() {
+                if (!bgOscillators.length) return;
+                const ctxA = getAudioCtx(); if (!ctxA) return;
+                const now = ctxA.currentTime;
+                if (bgGain) { bgGain.gain.cancelScheduledValues(now); bgGain.gain.setValueAtTime(bgGain.gain.value, now); bgGain.gain.linearRampToValueAtTime(0.0, now + 0.8); }
+                setTimeout(() => { bgOscillators.forEach(o => { try { o.stop(); } catch (e) { } }); bgOscillators = []; bgGain = null; }, 900);
+            }
+            function sfxPickup() { playTone({ freq: 880, duration: 0.09, type: "triangle", volume: 0.25, pitchSlide: 120 }); }
+            function sfxShieldGain() { playTone({ freq: 520, duration: 0.23, type: "sawtooth", volume: 0.25, pitchSlide: 160 }); }
+            function sfxShieldHit() { playTone({ freq: 260, duration: 0.18, type: "square", volume: 0.28, pitchSlide: -120 }); }
+            function sfxGameOver() { playTone({ freq: 320, duration: 0.28, type: "square", volume: 0.26, pitchSlide: -180 }); setTimeout(() => { playTone({ freq: 220, duration: 0.3, type: "triangle", volume: 0.22, pitchSlide: -80 }); }, 120); }
+
+            window.addEventListener("blur", () => { if (state === GAME_STATE.PLAYING) { setState(GAME_STATE.PAUSED); } stopBackgroundMusic(); });
+
+            // Entities & state
+            const player = {
+                x: world.width / 2,
+                y: UI_TOP_OFFSET + world.height * 0.75,
+                size: 26,
+                speed: 320,
+                vx: 0,
+                vy: 0
+            };
+            const shield = { active: false, time: 0, maxTime: 6 };
+            const inputs = { up: false, down: false, left: false, right: false };
+            const orbs = [], enemies = [], shieldPickups = [], particles = [];
+            let lastTime = 0, score = 0, elapsed = 0, runOrbsCollected = 0, runShieldsPicked = 0, cameraShake = 0, nextShieldAt = 8;
+            let freezeTime = 0;
+            let deathFlash = 0;
+            let mouseDragAlways = false;
+            let dragDesiredX = 0;
+            let dragDesiredY = 0;
+
+            const DEFAULT_POINTER_SENS = 1.0; // default pointer sensitivity (tweakable)
+            let dragActive = false, dragPointerId = null;
+            let dragStartX = 0;
+            let dragStartY = 0;
+            let shipStartX = 0;
+            let shipStartY = 0;
+            let orbSpawnCooldown = 0;
+            let enemySpawnCooldown = 0;
+            let shieldSpawnCooldown = 0;
+            let firstPlayDone = !!meta.firstPlayDone;
+
+            canvas.addEventListener("pointerdown", (e) => {
+                if (meta.controlScheme !== CONTROL_SCHEMES.drag) return;
+                if (state !== GAME_STATE.PLAYING) return;
+
+                e.preventDefault();
+
+                dragActive = true;
+                dragPointerId = e.pointerId;
+
+                const rect = canvas.getBoundingClientRect();
+                dragStartX = e.clientX - rect.left;
+                dragStartY = e.clientY - rect.top;
+
+                shipStartX = player.x;
+                shipStartY = player.y;
+
+                dragDesiredX = player.x;
+                dragDesiredY = player.y;
+
+                try { canvas.setPointerCapture(e.pointerId); } catch { }
+            }, { passive: false });
+
+            canvas.addEventListener("pointerdown", (e) => {
+                if (meta.controlScheme !== CONTROL_SCHEMES.dpad) return;
+                if (state !== GAME_STATE.PLAYING) return;
+
+                joystick.active = true;
+                joystick.pointerId = e.pointerId;
+                joystick.cx = e.clientX;
+                joystick.cy = e.clientY;
+                joystick.dx = 0;
+                joystick.dy = 0;
+                joystick.vx = 0;
+                joystick.vy = 0;
+
+                try { canvas.setPointerCapture(e.pointerId); } catch { }
+            }, { passive: false });
+
+            // Drag control handlers
+
+            canvas.addEventListener("pointermove", (e) => {
+                if (!dragActive) return;
+                if (e.pointerId !== dragPointerId) return;
+                if (meta.controlScheme !== CONTROL_SCHEMES.drag) return;
+                if (state !== GAME_STATE.PLAYING) return;
+
+                e.preventDefault();
+
+                const rect = canvas.getBoundingClientRect();
+                const dx = (e.clientX - rect.left) - dragStartX;
+                const dy = (e.clientY - rect.top) - dragStartY;
+
+                dragDesiredX = Math.max(0, Math.min(world.width, shipStartX + dx));
+                dragDesiredY = Math.max(0, Math.min(world.height, shipStartY + dy));
+            }, { passive: false });
+
+            function endDragPointer(e) {
+                if (!dragActive) return;
+                if (e && e.pointerId && e.pointerId !== dragPointerId) return;
+
+                try {
+                    if (e && e.pointerId) canvas.releasePointerCapture(e.pointerId);
+                } catch { }
+
+                dragActive = false;
+                dragPointerId = null;
+
+                player.vx = 0;
+                player.vy = 0;
+            }
+
+            canvas.addEventListener("pointerup", endDragPointer);
+            canvas.addEventListener("pointercancel", endDragPointer);
+            canvas.addEventListener("pointerleave", endDragPointer);
+
+            // UI helpers
+            function hideAllPanels() {
+                menuPanel.classList.add("hidden"); howToPanel.classList.add("hidden"); settingsPanel.classList.add("hidden");
+                pausePanel.classList.add("hidden"); gameOverPanel.classList.add("hidden"); shopPanel.classList.add("hidden"); dailyPanel.classList.add("hidden");
+            }
+            function showPanel(panelId) {
+                const panel = document.getElementById(panelId);
+                if (!panel) return;
+                hideAllPanels();
+                panel.classList.remove("hidden");
+            }
+
+            function updateTouchControlsVisibility() {
+                if (!abilityBar) return;
+                abilityBar.style.display =
+                    state === GAME_STATE.PLAYING ? "flex" : "none";
+            }
+
+
+            function prewarmMenuWorld() {
+                orbs.length = 0;
+                enemies.length = 0;
+                shieldPickups.length = 0;
+                orbSpawnCooldown = 0;
+                enemySpawnCooldown = 0;
+                shieldSpawnCooldown = 0;
+
+                // 🔹 Orbs: already INSIDE the viewport
+                for (let i = 0; i < 10; i++) {
+                    spawnOrb();
+                    const o = orbs[orbs.length - 1];
+                    o.x = 40 + Math.random() * (world.width - 80);
+                    o.y = Math.random() * world.height;
+                }
+
+                // 🔹 Enemies: visible immediately, not above screen
+                const enemyCount = 2;
+                for (let i = 0; i < enemyCount; i++) {
+                    spawnEnemy();
+                    const e = enemies[enemies.length - 1];
+                    e.y = Math.random() * world.height * 0.7;
+                }
+            }
+
+            function setState(newState) {
+                state = newState;
+
+                // Hide loading hint after menu
+                if (loadingHint && newState !== GAME_STATE.MENU) {
+                    loadingHint.classList.add("hidden");
+                }
+
+                hideAllPanels();
+
+                // Keep UI layer always visible (HUD lives here)
+                uiLayer.style.display = "flex";
+
+                if (state === GAME_STATE.MENU) menuPanel.classList.remove("hidden");
+                if (state === GAME_STATE.GAME_OVER) gameOverPanel.classList.remove("hidden");
+                if (state === GAME_STATE.PAUSED) pausePanel.classList.remove("hidden");
+
+                if (abilityBar) {
+                    abilityBar.style.display =
+                        newState === GAME_STATE.PLAYING ? "flex" : "none";
+                }
+
+                updateTouchControlsVisibility();
+            }
+
+            function renderShieldStatus() {
+                const short = window.innerWidth < 768;
+                if (shield.active) {
+                    shieldStatusEl.textContent = short ? "On" : "Active";
+                } else {
+                    shieldStatusEl.textContent = short ? "Off" : "None";
+                }
+            }
+
+            function updateAbilityUI() { shieldAbilityCountEl.textContent = "x" + meta.shieldCharges; }
+            function updateOrbsUI() { orbsDisplay.textContent = meta.totalOrbs.toString(); if (shopOrbsDisplay) shopOrbsDisplay.textContent = meta.totalOrbs.toString(); }
+
+            function setControlButtonsFromMeta() {
+                controlButtons.forEach(btn => {
+                    const scheme = btn.getAttribute("data-control");
+
+                    // reset first (fixes stale visual state)
+                    btn.classList.add("secondary");
+
+                    if (scheme === meta.controlScheme) {
+                        btn.classList.remove("secondary");
+                    }
+                });
+
+                updateTouchControlsVisibility();
+            }
+
+            function showTutorialIfNeeded() {
+                if (meta.tutorialSeen) return;
+                tutorialOverlay.classList.remove("hidden");
+                setTimeout(() => { tutorialOverlay.classList.add("hidden"); meta.tutorialSeen = true; saveMeta(); }, 2500);
+            }
+
+            // Shop/skins/upgrades data & UI
+            const SKINS = [{ id: "default", name: "Default", cost: 0, desc: "Original neon hull." }, { id: "blue", name: "Blue Phantom", cost: 300, desc: "Blue spectral trail." }, { id: "gold", name: "Golden Wraith", cost: 800, desc: "Premium golden glow." }];
+            const UPGRADES = [{ id: "startShield", name: "Start Shield", desc: "Begin each run with a short shield.", baseCost: 250, maxLevel: 2 }, { id: "magnet", name: "Magnet Core", desc: "Pull nearby orbs to your ship.", baseCost: 200, maxLevel: 3 }];
+            const CONSUMABLES = [{ id: "shieldCharge", name: "Shield Charge", desc: "+1 emergency shield activation.", cost: 60, type: "shield" }];
+            const DAILY_REWARDS = [{ type: "orbs", amount: 50, label: "+50 Orbs" }, { type: "shieldCharge", amount: 1, label: "+1 Shield" }, { type: "orbs", amount: 75, label: "+75 Orbs" }, { type: "magnetBoost", amount: 1, label: "Magnet Boost" }, { type: "orbs", amount: 100, label: "+100 Orbs" }, { type: "mixed", amount: 1, label: "Shield + Orbs" }, { type: "skin", amount: 1, label: "Special Cosmetic" }];
+
+
+            function checkTouch() { if ("ontouchstart" in window || navigator.maxTouchPoints > 0) hasTouch = true; updateTouchControlsVisibility(); }
+            checkTouch();
+
+            function ensureMetaConsistency() {
+                if (!meta.ownedSkins || !Array.isArray(meta.ownedSkins)) meta.ownedSkins = ["default"];
+                if (!meta.ownedSkins.includes("default")) meta.ownedSkins.push("default");
+                if (!meta.selectedSkin) meta.selectedSkin = "default";
+                if (!Object.values(CONTROL_SCHEMES).includes(meta.controlScheme)) meta.controlScheme = CONTROL_SCHEMES.dpad;
+                saveMeta();
+            }
+            ensureMetaConsistency();
+
+            // Touch detection & default preference
+
+            if (hasTouch && window.innerWidth < 768) {
+                if (meta.controlScheme !== CONTROL_SCHEMES.drag) {
+                    meta.controlScheme = CONTROL_SCHEMES.drag;
+                    saveMeta();
+                }
+            }
+            function isPortrait() {
+                return world.height > world.width * 1.15;
+            }
+
+            setControlButtonsFromMeta();
+            mouseDragAlways = (!hasTouch && meta.controlScheme === CONTROL_SCHEMES.drag);
+
+
+            // initial UI values after touch logic
+            setControlButtonsFromMeta();
+            updateOrbsUI();
+            updateAbilityUI();
+
+            function createSkinCard(skin) {
+                const owned = meta.ownedSkins.includes(skin.id);
+                const selected = meta.selectedSkin === skin.id;
+                const card = document.createElement("div"); card.className = "shop-card";
+                const title = document.createElement("div"); title.className = "shop-card-title"; title.textContent = skin.name;
+                const desc = document.createElement("div"); desc.className = "shop-card-desc"; desc.textContent = skin.desc;
+                const costRow = document.createElement("div"); costRow.className = "shop-card-cost";
+                if (!owned && skin.cost > 0) costRow.innerHTML = `<span class="orb-icon">⬤</span> ${skin.cost} orbs`; else if (skin.cost === 0) costRow.textContent = "Free"; else costRow.textContent = "Owned";
+                const status = document.createElement("div"); status.className = "shop-card-status"; if (selected) status.textContent = "Equipped"; else if (owned) status.textContent = "Tap to equip";
+                const btn = document.createElement("button"); btn.className = "btn small";
+                if (!owned && skin.cost > 0) btn.textContent = "Buy"; else btn.textContent = selected ? "Equipped" : "Equip";
+                btn.addEventListener("click", () => {
+                    if (!meta.ownedSkins.includes(skin.id)) {
+                        if (meta.totalOrbs < skin.cost) return;
+                        meta.totalOrbs -= skin.cost; meta.ownedSkins.push(skin.id); meta.selectedSkin = skin.id;
+                    } else {
+                        meta.selectedSkin = skin.id;
+                    }
+                    saveMeta(); updateOrbsUI(); buildShopUI();
+                    btn.disabled = true;
+                });
+
+                card.appendChild(title); card.appendChild(desc); card.appendChild(costRow); card.appendChild(status); card.appendChild(btn);
+                return card;
+            }
+
+            function createUpgradeCard(up) {
+                const card = document.createElement("div"); card.className = "shop-card";
+                const title = document.createElement("div"); title.className = "shop-card-title"; title.textContent = up.name;
+                const desc = document.createElement("div"); desc.className = "shop-card-desc"; desc.textContent = up.desc;
+                let level = 0; if (up.id === "startShield") level = meta.startShieldLevel; if (up.id === "magnet") level = meta.magnetLevel;
+                const levelText = document.createElement("div"); levelText.className = "shop-card-status"; levelText.textContent = `Level ${level}/${up.maxLevel}`;
+                const costRow = document.createElement("div"); costRow.className = "shop-card-cost";
+                if (level >= up.maxLevel) costRow.textContent = "Maxed"; else { const cost = up.baseCost + level * up.baseCost; costRow.innerHTML = `<span class="orb-icon">⬤</span> ${cost} orbs`; }
+                const btn = document.createElement("button"); btn.className = "btn small"; if (level >= up.maxLevel) { btn.textContent = "Maxed"; btn.disabled = true; } else btn.textContent = "Upgrade";
+                btn.addEventListener("click", () => {
+                    if (level >= up.maxLevel) return;
+                    const cost =
+                        up.id === "magnet"
+                            ? [200, 450, 800][level]
+                            : up.baseCost + level * up.baseCost;
+
+                    if (meta.totalOrbs < cost) return;
+                    meta.totalOrbs -= cost; if (up.id === "startShield") meta.startShieldLevel++; if (up.id === "magnet") meta.magnetLevel++; saveMeta(); updateOrbsUI(); buildShopUI();
+                });
+                card.appendChild(title); card.appendChild(desc); card.appendChild(levelText); card.appendChild(costRow); card.appendChild(btn);
+                return card;
+            }
+
+            function createConsumableCard(item) {
+                const card = document.createElement("div"); card.className = "shop-card";
+                const title = document.createElement("div"); title.className = "shop-card-title"; title.textContent = item.name;
+                const desc = document.createElement("div"); desc.className = "shop-card-desc"; desc.textContent = item.desc;
+                const costRow = document.createElement("div"); costRow.className = "shop-card-cost"; costRow.innerHTML = `<span class="orb-icon">⬤</span> ${item.cost} orbs`;
+                const status = document.createElement("div"); status.className = "shop-card-status"; status.textContent = `You own x${meta.shieldCharges}`;
+                const btn = document.createElement("button"); btn.className = "btn small"; btn.textContent = "Buy";
+                btn.addEventListener("click", () => {
+                    if (meta.totalOrbs < item.cost) return;
+                    meta.totalOrbs -= item.cost; meta.shieldCharges++; saveMeta(); updateOrbsUI(); updateAbilityUI(); buildShopUI();
+                });
+                card.appendChild(title); card.appendChild(desc); card.appendChild(costRow); card.appendChild(status); card.appendChild(btn);
+                return card;
+            }
+
+            function buildDailyUI() {
+                if (!dailyGrid) return;
+                dailyGrid.innerHTML = "";
+                const today = new Date(); const todayStr = today.toISOString().slice(0, 10);
+                const claimedToday = meta.dailyLastClaimDate === todayStr;
+                // 🔁 Advance day only if a new day has started
+                if (meta.dailyLastClaimDate && meta.dailyLastClaimDate !== todayStr) {
+                    meta.dailyDayIndex = (meta.dailyDayIndex + 1) % DAILY_REWARDS.length;
+                    meta.dailyLastClaimDate = null;
+                    saveMeta();
+                }
+                DAILY_REWARDS.forEach((reward, index) => {
+                    const dayBox = document.createElement("div"); dayBox.className = "daily-day";
+                    const label = document.createElement("div"); label.className = "daily-day-label"; label.textContent = "Day " + (index + 1);
+                    const rewardText = document.createElement("div"); rewardText.className = "daily-day-reward"; rewardText.textContent = reward.label;
+                    const claimed = document.createElement("div"); claimed.className = "daily-day-claimed";
+                    if (index < meta.dailyDayIndex) claimed.textContent = "Claimed"; else if (index === meta.dailyDayIndex) { dayBox.classList.add("daily-day-today"); if (claimedToday) claimed.textContent = "Claimed today"; else claimed.textContent = "Available"; } else claimed.textContent = "Locked";
+                    dayBox.appendChild(label); dayBox.appendChild(rewardText); dayBox.appendChild(claimed); dailyGrid.appendChild(dayBox);
+                });
+                if (dailyHintText) dailyHintText.textContent = meta.dailyLastClaimDate === (new Date()).toISOString().slice(0, 10) ? "You already claimed today's reward." : "Claim today's reward.";
+            }
+
+            function claimDailyReward() {
+                const today = new Date(); const todayStr = today.toISOString().slice(0, 10); if (meta.dailyLastClaimDate === todayStr) return;
+                const dayIndex = meta.dailyDayIndex % DAILY_REWARDS.length; const reward = DAILY_REWARDS[dayIndex];
+                switch (reward.type) {
+                    case "orbs": meta.totalOrbs += reward.amount; break;
+                    case "shieldCharge": meta.shieldCharges += reward.amount; break;
+                    case "magnetBoost": meta.magnetLevel = Math.min(meta.magnetLevel + reward.amount, 3); break;
+                    case "mixed": meta.totalOrbs += 60; meta.shieldCharges += 1; break;
+                    case "skin": if (!meta.ownedSkins.includes("gold")) meta.ownedSkins.push("gold"); else meta.totalOrbs += 150; break;
+                }
+                meta.dailyLastClaimDate = todayStr;
+                saveMeta(); updateOrbsUI(); updateAbilityUI(); buildDailyUI();
+            }
+
+            function buildMissionsUI() {
+                if (!missionsPreviewList || !missionsFullList) return;
+                missionsPreviewList.innerHTML = ""; missionsFullList.innerHTML = "";
+                meta.missions.forEach(m => {
+                    const currentValue = getMissionValue(m);
+                    const prev = document.createElement("div"); prev.className = "mission-item"; prev.innerHTML = `<div class="mission-title">${m.title}</div><div class="mission-progress">${currentValue}/${m.target} – Reward: ${m.rewardOrbs} orbs ${m.claimed ? "(claimed)" : ""}</div>`;
+                    missionsPreviewList.appendChild(prev);
+                    const full = document.createElement("div"); full.className = "mission-card"; full.innerHTML = `<div class="mission-title">${m.title}</div><div class="mission-progress">${m.description}</div><div class="mission-progress">Progress: ${currentValue}/${m.target}</div>`;
+                    const btn = document.createElement("button"); btn.className = "btn small";
+                    if (m.claimed) { btn.textContent = "Completed"; btn.disabled = true; } else if (currentValue >= m.target) { btn.textContent = "Claim Reward"; btn.addEventListener("click", () => { if (m.claimed) return; meta.totalOrbs += m.rewardOrbs; m.claimed = true; saveMeta(); updateOrbsUI(); buildMissionsUI(); }); } else { btn.textContent = "In Progress"; btn.disabled = true; }
+                    full.appendChild(btn); missionsFullList.appendChild(full);
+                });
+            }
+
+            function getMissionValue(m) {
+                switch (m.type) {
+                    case "bestOrbsInRun": return m.bestValue || 0;
+                    case "bestTime": return m.bestValue || 0;
+                    case "totalShields": return meta.totalShieldsPicked || 0;
+                    default: return 0;
+                }
+            }
+
+            function updateMissionsAfterRun() {
+                meta.missions.forEach(m => {
+                    if (m.type === "bestOrbsInRun") { if (runOrbsCollected > (m.bestValue || 0)) m.bestValue = runOrbsCollected; }
+                    else if (m.type === "bestTime") { const seconds = Math.floor(elapsed); if (seconds > (m.bestValue || 0)) m.bestValue = seconds; }
+                    else if (m.type === "totalShields") { meta.totalShieldsPicked += runShieldsPicked; m.bestValue = meta.totalShieldsPicked; }
+                });
+                saveMeta();
+            }
+
+            function buildShopUI() {
+                if (skinsList) skinsList.innerHTML = "";
+                if (upgradesList) upgradesList.innerHTML = "";
+                if (consumablesList) consumablesList.innerHTML = "";
+                updateOrbsUI();
+                SKINS.forEach(s => { if (skinsList) skinsList.appendChild(createSkinCard(s)); });
+                UPGRADES.forEach(u => { if (upgradesList) upgradesList.appendChild(createUpgradeCard(u)); });
+                CONSUMABLES.forEach(c => { if (consumablesList) consumablesList.appendChild(createConsumableCard(c)); });
+                buildMissionsUI();
+            }
+
+            // Keyboard input
+            document.addEventListener("keydown", (e) => {
+                if (state === GAME_STATE.MENU) return;
+                if (e.code === "ArrowUp" || e.code === "KeyW") inputs.up = true;
+                if (e.code === "ArrowDown" || e.code === "KeyS") inputs.down = true;
+                if (e.code === "ArrowLeft" || e.code === "KeyA") inputs.left = true;
+                if (e.code === "ArrowRight" || e.code === "KeyD") inputs.right = true;
+
+                if (e.code === "KeyP" || e.code === "Escape") {
+                    if (state === GAME_STATE.PLAYING) { setState(GAME_STATE.PAUSED); stopBackgroundMusic(); } else if (state === GAME_STATE.PAUSED) { setState(GAME_STATE.PLAYING); }
+                }
+
+                if (state === GAME_STATE.MENU && e.code === "Space") { playBtn.focus(); }
+            });
+            document.addEventListener("keyup", (e) => {
+                if (e.code === "ArrowUp" || e.code === "KeyW") inputs.up = false;
+                if (e.code === "ArrowDown" || e.code === "KeyS") inputs.down = false;
+                if (e.code === "ArrowLeft" || e.code === "KeyA") inputs.left = false;
+                if (e.code === "ArrowRight" || e.code === "KeyD") inputs.right = false;
+            });
+
+            canvas.addEventListener("pointermove", (e) => {
+                if (meta.controlScheme !== CONTROL_SCHEMES.dpad) return;
+                if (!joystick.active) return;
+                if (e.pointerId !== joystick.pointerId) return;
+                if (state !== GAME_STATE.PLAYING) return;
+                e.preventDefault();
+                joystick.dx = e.clientX - joystick.cx; joystick.dy = e.clientY - joystick.cy;
+                const r = Math.hypot(joystick.dx, joystick.dy); const maxR = joystick.maxRadius || Math.min(window.innerWidth, window.innerHeight) * 0.18;
+                let clampedDx = joystick.dx, clampedDy = joystick.dy;
+                if (r > maxR) { const s = maxR / r; clampedDx *= s; clampedDy *= s; }
+                joystick.vx = Number((clampedDx / maxR).toFixed(3)); joystick.vy = Number((clampedDy / maxR).toFixed(3));
+                if (Math.hypot(joystick.dx, joystick.dy) < 6) { joystick.vx = 0; joystick.vy = 0; }
+            }, { passive: false });
+
+            canvas.addEventListener("pointerup", endFloatingJoystick);
+            canvas.addEventListener("pointercancel", endFloatingJoystick);
+            canvas.addEventListener("pointerleave", endFloatingJoystick);
+
+            function endFloatingJoystick(e) {
+                if (!joystick.active) return;
+                if (e && e.pointerId && e.pointerId !== joystick.pointerId) return;
+                joystick.active = false; joystick.pointerId = null; joystick.dx = joystick.dy = 0; joystick.vx = joystick.vy = 0;
+                try { if (e && e.pointerId) canvas.releasePointerCapture(e.pointerId); } catch (err) { }
+            }
+
+            // HUD handlers
+            sfxBtn.onclick = () => { isSfxMuted = !isSfxMuted; sfxBtn.textContent = isSfxMuted ? "🔇" : "🔊"; };
+            musicBtn.onclick = () => { isMusicEnabled = !isMusicEnabled; musicBtn.textContent = isMusicEnabled ? "🎵" : "🚫"; if (isMusicEnabled) { if (state === GAME_STATE.PLAYING || state === GAME_STATE.PAUSED) startBackgroundMusic(); } else stopBackgroundMusic(); };
+            settingsCloseBtn && (settingsCloseBtn.onclick = () => { hideAllPanels(); if (state === GAME_STATE.MENU) menuPanel.classList.remove("hidden"); else if (state === GAME_STATE.PAUSED) pausePanel.classList.remove("hidden"); else if (state === GAME_STATE.GAME_OVER) gameOverPanel.classList.remove("hidden"); });
+
+            pauseBtn.onclick = () => { if (state !== GAME_STATE.PLAYING) return; setState(GAME_STATE.PAUSED); stopBackgroundMusic(); };
+            resumeBtn.onclick = () => { if (state !== GAME_STATE.PAUSED) return; setState(GAME_STATE.PLAYING); startBackgroundMusic(); };
+            pauseShopBtn.onclick = () => {
+                hideAllPanels();
+                showPanel("shopPanel");
+                buildShopUI();
+            };
+            pauseSettingsBtn.onclick = () => { hideAllPanels(); showPanel("settingsPanel"); };
+            pauseToMenuBtn.onclick = () => {
+                returnToMenu();
+            };
+
+            // Enforce drag scheme on mobile when starting the game
+            playBtn.onclick = () => {
+                startGame();
+            };
+
+            settingsFromMenuBtn.onclick = () => {
+                if (!firstPlayDone) return;
+                hideAllPanels();
+                showPanel("settingsPanel");
+            };
+
+            howToBtn.onclick = () => { hideAllPanels(); showPanel("howToPanel"); };
+            howToBackBtn.onclick = () => { hideAllPanels(); menuPanel.classList.remove("hidden"); };
+            shopFromMenuBtn.onclick = () => {
+                if (!firstPlayDone) return;
+                hideAllPanels();
+                showPanel("shopPanel");
+                buildShopUI();
+            };
+
+            shopFromGameOverBtn.onclick = () => { hideAllPanels(); showPanel("shopPanel"); buildShopUI(); };
+            shopCloseBtn.onclick = () => { hideAllPanels(); if (state === GAME_STATE.MENU) menuPanel.classList.remove("hidden"); else if (state === GAME_STATE.PAUSED) pausePanel.classList.remove("hidden"); else if (state === GAME_STATE.GAME_OVER) gameOverPanel.classList.remove("hidden"); };
+            dailyCloseBtn.onclick = () => { hideAllPanels(); if (state === GAME_STATE.MENU) menuPanel.classList.remove("hidden"); else if (state === GAME_STATE.PAUSED) pausePanel.classList.remove("hidden"); else if (state === GAME_STATE.GAME_OVER) gameOverPanel.classList.remove("hidden"); };
+            claimDailyBtn.onclick = claimDailyReward;
+
+            restartBtn.onclick = () => startGame();
+            backToMenuBtn.onclick = () => {
+                returnToMenu();
+            };
+
+            reviveBtn.onclick = () => {
+                if (state !== GAME_STATE.GAME_OVER) return;
+
+                // Allow revive only once per run
+                reviveBtn.disabled = true;
+                reviveBtn.style.display = "none";
+
+                // Reset player safely
+                player.x = world.width / 2;
+                player.y = UI_TOP_OFFSET + world.height * 0.6;
+                player.vx = 0;
+                player.vy = 0;
+
+                // Give temporary shield
+                shield.active = true;
+                shield.time = 3;
+                renderShieldStatus();
+
+                // Resume gameplay
+                hideAllPanels();
+                setState(GAME_STATE.PLAYING);
+                startBackgroundMusic();
+            };
+
+
+            shieldAbilityBtn.onclick = () => {
+                if (state !== GAME_STATE.PLAYING) return;
+                if (shield.active) return;
+                if (meta.shieldCharges <= 0) return;
+                meta.shieldCharges--; shield.active = true; shield.time = 4; renderShieldStatus(); updateAbilityUI(); saveMeta(); sfxShieldGain();
+            };
+
+            controlButtons.forEach(btn => btn.addEventListener("click", () => {
+                const scheme = btn.getAttribute("data-control");
+                if (!Object.values(CONTROL_SCHEMES).includes(scheme)) return;
+
+                meta.controlScheme = scheme;
+                saveMeta();
+
+                // 🔧 FORCE visual sync
+                setControlButtonsFromMeta();
+
+                mouseDragAlways = (!hasTouch && scheme === CONTROL_SCHEMES.drag);
+            }));
+
+            // spawn & draw helpers (unchanged)
+            function spawnOrb() {
+                if (orbs.length >= 12) return;
+
+                const base = Math.min(world.width, world.height);
+                const radius = base * 0.018;
+                const x = radius + Math.random() * (world.width - radius * 2);
+                const y = UI_TOP_OFFSET - radius - Math.random() * 120;
+                const speed = 90 + Math.random() * 40;
+                const wobblePhase = Math.random() * Math.PI * 2;
+                orbs.push({ x, y, radius, speed, wobblePhase });
+            }
+            function getEnemyMinGap() {
+                return world.height > world.width
+                    ? ENEMY_FLOW.gapPortrait
+                    : ENEMY_FLOW.gapLandscape;
+            }
+
+            function spawnEnemy() {
+
+                const minGap = getEnemyMinGap();
+                const screenWindow = world.height * ENEMY_FLOW.windowFactor;
+
+                // Limit enemies in view
+                let inWindow = 0;
+                for (const e of enemies) {
+                    if (e.y > -screenWindow && e.y < world.height + screenWindow) {
+                        inWindow++;
+                    }
+                }
+                if (inWindow >= 6) return;
+
+                const size = 20 + Math.random() * 22;
+                const margin = 40;
+                const y = UI_TOP_OFFSET - size - Math.random() * 90;
+
+                for (const e of enemies) {
+                    if (Math.abs(e.y - y) < minGap) {
+                        return;
+                    }
+                }
+                let x;
+                let attempts = 0;
+
+                do {
+                    x = margin + Math.random() * (world.width - margin * 2);
+                    attempts++;
+                } while (
+                    x > SAFE_LANE.x - SAFE_LANE.width / 2 &&
+                    x < SAFE_LANE.x + SAFE_LANE.width / 2 &&
+                    attempts < 8
+                );
+
+                enemies.push({
+                    x: x,
+                    y,
+                    size,
+                    speed: 60 + Math.random() * 40,
+                    spin: Math.random() * Math.PI * 2,
+                    spinSpeed: Math.random() * 1.5 - 0.75,
+                    variant: Math.floor(Math.random() * 2)
+                });
+            }
+
+            function spawnShieldPickup() {
+                if (shieldPickups.length >= 3) return;
+
+                const base = Math.min(world.width, world.height);
+                const size = base * 0.03;
+                const x = size + Math.random() * (world.width - size * 2);
+                const y = UI_TOP_OFFSET - size - Math.random() * 80;
+                const speed = 110 + Math.random() * 40;
+                const wobblePhase = Math.random() * Math.PI * 2;
+                shieldPickups.push({ x, y, size, speed, wobblePhase });
+            }
+
+            function addExplosion(x, y, colorRGB = "34,197,94", count = 16) {
+                const MAX_PARTICLES = 50;
+                const allowed = Math.max(0, MAX_PARTICLES - particles.length);
+                const finalCount = Math.min(count, allowed);
+
+                for (let i = 0; i < finalCount; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 60 + Math.random() * 120;
+                    particles.push({
+                        x,
+                        y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        age: 0,
+                        life: 0.4 + Math.random() * 0.4,
+                        color: colorRGB
+                    });
+                }
+            }
+
+            function drawBackground(time) {
+                const t = time * 0.00025;
+
+                // Base background — darker tone
+                const base = ctx.createLinearGradient(0, 0, 0, world.height);
+                base.addColorStop(0, "#010012");
+                base.addColorStop(1, "#010012");
+                ctx.fillStyle = base;
+                ctx.fillRect(0, 0, world.width, world.height);
+
+                // Large soft energy waves (unchanged)
+                ctx.save();
+                ctx.globalAlpha = 0.35;
+                ctx.strokeStyle = "#7c3aed";
+                ctx.lineWidth = 2;
+
+                const waveCount = 3;
+                for (let i = 0; i < waveCount; i++) {
+                    ctx.beginPath();
+                    for (let x = 0; x <= world.width; x += 40) {
+                        const y =
+                            world.height * (0.25 + i * 0.25) +
+                            Math.sin(x * 0.01 + t * 2 + i * 2) * 40;
+                        if (x === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                const v = ctx.createRadialGradient(
+                    world.width / 2,
+                    world.height * 0.6,
+                    Math.min(world.width, world.height) * 0.3,
+                    world.width / 2,
+                    world.height * 0.6,
+                    Math.max(world.width, world.height)
+                );
+                v.addColorStop(0, "rgba(0,0,0,0)");
+                v.addColorStop(1, "rgba(0,0,0,0.6)");
+                ctx.fillStyle = v;
+                ctx.fillRect(0, 0, world.width, world.height);
+                // death flash overlay
+                if (deathFlash > 0) {
+                    ctx.fillStyle = `rgba(255,0,0,${deathFlash})`;
+                    ctx.fillRect(0, 0, world.width, world.height);
+                    deathFlash *= 0.85;
+                }
+
+            }
+
+
+            function drawOrbs() {
+                for (const orb of orbs) {
+                    ctx.save();
+                    const alpha = 0.6 + 0.4 * Math.sin(orb.wobblePhase * 2); const r = orb.radius;
+                    const glow = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r * 3.3);
+                    glow.addColorStop(0, `rgba(190,242,100,${(0.9 * alpha).toFixed(3)})`); glow.addColorStop(0.5, `rgba(34,197,94,${(0.6 * alpha).toFixed(3)})`); glow.addColorStop(1, "rgba(15,23,42,0)");
+                    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(orb.x, orb.y, r * 3.3, 0, Math.PI * 2); ctx.fill();
+                    const coreGrad = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r);
+                    coreGrad.addColorStop(0, "rgba(248,250,252,0.96)"); coreGrad.addColorStop(0.3, `rgba(190,242,100,${alpha.toFixed(3)})`); coreGrad.addColorStop(1, `rgba(22,163,74,${(0.8 * alpha).toFixed(3)})`);
+                    ctx.fillStyle = coreGrad; ctx.beginPath(); ctx.arc(orb.x, orb.y, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(15,23,42,0.95)"; ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            function drawEnemies() {
+                for (const en of enemies) {
+                    ctx.save();
+                    ctx.translate(en.x, en.y);
+                    ctx.rotate(en.spin);
+
+                    let gradient;
+
+                    // ===== Variant 0 — RED (core danger) =====
+                    if (en.variant === 0) {
+                        gradient = ctx.createLinearGradient(
+                            -en.size, -en.size,
+                            en.size, en.size
+                        );
+                        gradient.addColorStop(0, "#ff3b3b");
+                        gradient.addColorStop(1, "#7f1d1d");
+
+                        // Red glow only
+                        ctx.shadowColor = "rgba(255,59,59,0.45)";
+                        ctx.shadowBlur = en.size * 0.9;
+                    }
+
+                    // ===== Variant 1 — DARK ROSE / CORRUPTION =====
+                    else {
+                        gradient = ctx.createLinearGradient(
+                            -en.size, -en.size,
+                            en.size, en.size
+                        );
+                        // Brighter top for visibility
+                        gradient.addColorStop(0, "#f472b6"); // neon rose edge
+                        gradient.addColorStop(1, "#4a0f2e"); // deep wine base
+
+                        // Softer corrupted glow
+                        ctx.shadowColor = "rgba(219,39,119,0.35)";
+                        ctx.shadowBlur = en.size * 0.8;
+                    }
+
+                    ctx.fillStyle = gradient;
+
+                    // Enemy shape
+                    ctx.beginPath();
+                    ctx.moveTo(-en.size * 0.6, -en.size * 1.1);
+                    ctx.lineTo(en.size * 0.8, -en.size * 0.2);
+                    ctx.lineTo(en.size * 0.3, en.size * 1.1);
+                    ctx.lineTo(-en.size * 1.0, en.size * 0.4);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // ---- Rim highlight ONLY for dark rose variant ----
+                    if (en.variant !== 0) {
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeStyle = "rgba(244,114,182,0.65)";
+                        ctx.stroke();
+                    }
+
+                    ctx.shadowBlur = 0;
+                    ctx.shadowColor = "transparent";
+
+                    ctx.restore();
+                }
+            }
+
+            function drawShieldPickups() {
+                for (const sh of shieldPickups) {
+                    const r = sh.size;
+                    const glow = ctx.createRadialGradient(sh.x, sh.y, 0, sh.x, sh.y, r * 3); glow.addColorStop(0, "rgba(168,85,247,1)"); glow.addColorStop(0.3, "rgba(147,51,234,0.8)"); glow.addColorStop(1, "rgba(147,51,234,0)");
+                    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(sh.x, sh.y, r * 3, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#c084fc"; ctx.beginPath(); ctx.arc(sh.x, sh.y, r * 0.85, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = "#e9d5ff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, r, 0, Math.PI * 2); ctx.stroke();
+                }
+            }
+
+            function drawParticles(dt) {
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i]; p.age += dt;
+                    if (p.age >= p.life) { particles.splice(i, 1); continue; }
+                    const t = 1 - p.age / p.life; const x = p.x + p.vx * p.age; const y = p.y + p.vy * p.age;
+                    const radius = Math.max(1, 8 * t); const g = ctx.createRadialGradient(x, y, 0, x, y, radius * 1.2);
+                    g.addColorStop(0, `rgba(${p.color},${(0.9 * t).toFixed(3)})`); g.addColorStop(1, `rgba(${p.color},0.0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+
+            function drawPlayer() {
+                const size = player.size * 1.35;
+                const x = player.x;
+                const y = player.y;
+
+                const tilt = Math.max(-0.5, Math.min(0.5, player.vx / (player.speed || 1)));
+
+                let idleOffsetX = 0;
+                let idleOffsetY = 0;
+                let idleTilt = 0;
+
+                if (state === GAME_STATE.MENU) {
+                    const t = performance.now() * 0.001;
+                    idleOffsetX = Math.sin(t * 0.8) * 6;
+                    idleOffsetY = Math.cos(t * 1.1) * 4;
+                    idleTilt = Math.sin(t * 0.6) * 0.08;
+                }
+
+                ctx.save();
+                ctx.translate(x + idleOffsetX, y + idleOffsetY);
+                ctx.rotate(tilt + idleTilt);
+
+                /* ===== Sharp neon outline glow ===== */
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = "rgba(168,85,247,0.35)";
+                ctx.beginPath();
+                ctx.moveTo(0, -size);
+                ctx.lineTo(size, size * 0.55);
+                ctx.lineTo(0, size * 0.25);
+                ctx.lineTo(-size, size * 0.55);
+                ctx.closePath();
+                ctx.stroke();
+
+                /* ===== Main hull ===== */
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = "#000";
+
+                const bodyGrad = ctx.createLinearGradient(0, -size, 0, size);
+                let skinTop = "#f472b6";
+                let skinBottom = "#7c3aed";
+
+                if (meta.selectedSkin === "blue") {
+                    skinTop = "#60a5fa";
+                    skinBottom = "#2563eb";
+                }
+                else if (meta.selectedSkin === "gold") {
+                    skinTop = "#fef9c3";     // pale gold
+                    skinBottom = "#facc15";  // bright gold 
+                }
+
+                bodyGrad.addColorStop(0, skinTop);
+                bodyGrad.addColorStop(1, skinBottom);
+
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, -size);
+                ctx.lineTo(size * 0.9, size * 0.55);
+                ctx.lineTo(size * 0.25, size * 0.3);
+                ctx.lineTo(0, size * 0.65);
+                ctx.lineTo(-size * 0.25, size * 0.3);
+                ctx.lineTo(-size * 0.9, size * 0.55);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                /* ===== Core glow ===== */
+                const core = ctx.createRadialGradient(0, -size * 0.15, 0, 0, -size * 0.15, size * 0.9);
+                core.addColorStop(0, "rgba(255,255,255,0.95)");
+                let coreMid = "236,72,153";
+                let coreEdge = "124,58,237";
+
+                if (meta.selectedSkin === "blue") {
+                    coreMid = "96,165,250";
+                    coreEdge = "37,99,235";
+                }
+                else if (meta.selectedSkin === "gold") {
+                    coreMid = "254,249,195";
+                    coreEdge = "250,204,21";
+                }
+
+                core.addColorStop(0.4, `rgba(${coreMid},0.9)`);
+                core.addColorStop(1, `rgba(${coreEdge},0)`);
+
+                ctx.fillStyle = core;
+                ctx.beginPath();
+                ctx.arc(0, -size * 0.15, size * 0.9, 0, Math.PI * 2);
+                ctx.fill();
+
+                /* ===== Thrust ===== */
+                const thrustGrad = ctx.createLinearGradient(0, size * 0.6, 0, size * 1.9);
+                thrustGrad.addColorStop(0, "rgba(255,255,255,0.9)");
+                let thrustMid = "248,113,113";
+                let thrustEdge = "127,29,29";
+
+                if (meta.selectedSkin === "blue") {
+                    thrustMid = "96,165,250";
+                    thrustEdge = "37,99,235";
+                }
+                else if (meta.selectedSkin === "gold") {
+                    thrustMid = "254,249,195";
+                    thrustEdge = "234,179,8";
+                }
+
+                thrustGrad.addColorStop(0.4, `rgba(${thrustMid},0.9)`);
+                thrustGrad.addColorStop(1, `rgba(${thrustEdge},0)`);
+
+
+                ctx.fillStyle = thrustGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, size * 0.6);
+                ctx.lineTo(size * 0.18, size * 1.1);
+                ctx.lineTo(0, size * 1.6);
+                ctx.lineTo(-size * 0.18, size * 1.1);
+                ctx.closePath();
+                ctx.fill();
+
+                /* ===== Shield ===== */
+                if (shield.active) {
+                    const sr = size * (1.4 + Math.sin(performance.now() * 0.008) * 0.08);
+                    const isMobileUI = hasTouch && window.innerWidth <= 768;
+                    const shieldYOffset = isMobileUI ? -size * 0.35 : 0;
+
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = "rgba(34,197,94,0.7)";
+                    ctx.beginPath();
+                    ctx.arc(0, shieldYOffset, sr, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+
+            // Update loop
+
+            function update(dt) {
+                if (dt > 0.05) dt = 0.05;
+                if (freezeTime > 0) {
+                    freezeTime -= dt;
+                    return;
+                }
+                if (state !== GAME_STATE.PLAYING) return;
+                // ---------- Time ----------
+                if (state === GAME_STATE.PLAYING) {
+                    elapsed += dt;
+                }
+                if (elapsed % 10 < dt) {
+                    if (particles.length > 50) particles.length = 50;
+                    if (enemies.length > 8) enemies.length = 8;
+                    if (orbs.length > 12) orbs.length = 12;
+                    if (shieldPickups.length > 3) shieldPickups.length = 3;
+                }
+
+                const DIFF_START_DELAY = 20; // difficulty starts after 20s
+                const diffTime = Math.max(0, elapsed - DIFF_START_DELAY);
+
+                // Linear, aggressive difficulty (per second, NOT smoothed)
+                const difficulty = 1 + diffTime * 0.08;
+                SAFE_LANE.timer -= dt;
+
+                if (SAFE_LANE.timer <= 0) {
+                    SAFE_LANE.width = Math.max(90, world.width * 0.22);
+                    SAFE_LANE.x = SAFE_LANE.width / 2 + Math.random() * (world.width - SAFE_LANE.width);
+                    SAFE_LANE.timer = isPortrait() ? 1.6 : 1.2;
+                }
+
+                // ---------- Score ----------
+                score += dt * 4 * difficulty;
+                const currentScore = Math.floor(score);
+                scoreDisplay.textContent = currentScore;
+
+                if (currentScore > bestScore) {
+                    bestScore = currentScore;
+                    bestScoreDisplay.textContent = bestScore.toString();
+                }
+
+                const orbSpawnRate = Math.min(6, 1.4 + difficulty * 0.9);
+                const enemySpawnRate = Math.min(4, 0.9 + difficulty * 1.3);
+                const shieldSpawnRate = Math.max(0.06, 0.35 / difficulty);
+
+                orbSpawnCooldown -= dt;
+                enemySpawnCooldown -= dt;
+                shieldSpawnCooldown -= dt;
+
+                if (orbSpawnCooldown <= 0) {
+                    spawnOrb();
+                    orbSpawnCooldown = 1 / orbSpawnRate;
+                }
+
+                if (enemySpawnCooldown <= 0) {
+                    if (elapsed < 20 && Math.random() > 0.4) {
+                        enemySpawnCooldown = 0.5;
+                    } else {
+                        spawnEnemy();
+                        enemySpawnCooldown = 1 / Math.min(4, 0.9 + difficulty * 1.3);
+                    }
+                }
+                if (shieldSpawnCooldown <= 0) {
+                    spawnShieldPickup();
+                    shieldSpawnCooldown = 1 / shieldSpawnRate;
+                }
+
+                if (difficulty > 2 && Math.random() < 0.03 * dt) {
+                    spawnEnemy();
+                }
+
+                // ENTITY MOVEMENT
+
+                for (const orb of orbs) {
+                    orb.y += orb.speed * dt * (1 + difficulty * 0.25);
+
+                    orb.wobblePhase += dt * 1.5;
+
+                    // 🧲 MAGNET LOGIC
+
+                    if (meta.magnetLevel > 0) {
+                        const dx = player.x - orb.x;
+                        const dy = player.y - orb.y;
+                        const dist = Math.hypot(dx, dy) || 1;
+
+                        const radius = MAGNET_CONFIG.radius[meta.magnetLevel];
+                        const strength = MAGNET_CONFIG.strength[meta.magnetLevel];
+
+                        if (dist < radius) {
+                            orb.x += (dx / dist) * strength * dt;
+                            orb.y += (dy / dist) * strength * dt * 0.7;
+                        }
+                    }
+                }
+
+                for (const en of enemies) {
+                    // Enemy speed ramps hard after 10 seconds
+                    const timeRamp = Math.max(0, elapsed - 20);
+                    const speedMultiplier = 1 + timeRamp * 0.06;
+
+                    en.y += en.speed * dt * speedMultiplier;
+
+                    en.spin += en.spinSpeed * dt;
+                }
+
+                for (const sh of shieldPickups) {
+                    sh.y += sh.speed * dt * (1 + difficulty * 0.2);
+                    sh.wobblePhase += dt * 1.3;
+                }
+
+                // PLAYER MOVEMENT — POWER LAGS DIFFICULTY (KEY)
+
+                let targetVX = (inputs.right ? 1 : 0) - (inputs.left ? 1 : 0);
+                let targetVY = (inputs.down ? 1 : 0) - (inputs.up ? 1 : 0);
+
+                if (joystick.active && meta.controlScheme === CONTROL_SCHEMES.dpad) {
+                    targetVX = joystick.vx;
+                    targetVY = joystick.vy;
+                }
+
+                if (meta.controlScheme === CONTROL_SCHEMES.drag) {
+                    if (dragActive) {
+                        const dx = dragDesiredX - player.x;
+                        const dy = dragDesiredY - player.y;
+
+                        // Direct follow
+                        player.x += dx * 0.35;
+                        player.y += dy * 0.35;
+
+                        // Add slight momentum
+                        player.vx += dx * 0.015;
+                        player.vy += dy * 0.015;
+
+                        targetVX = 0;
+                        targetVY = 0;
+                    } else {
+                        targetVX = 0;
+                        targetVY = 0;
+                    }
+                }
+
+
+                // Player speed increases SLOWER than difficulty
+                const baseSpeed = player.speed;
+                const targetSpeed = baseSpeed * (1 + diffTime * 0.015);
+                const accel = targetSpeed;
+
+                // Constant smoothing like your good version
+                const smoothing =
+                    meta.controlScheme === CONTROL_SCHEMES.drag ? 14 : 16;
+
+                player.vx += (targetVX * accel - player.vx) * smoothing * dt;
+                player.vy += (targetVY * accel - player.vy) * smoothing * dt;
+
+                player.x += player.vx * dt;
+                player.y += player.vy * dt;
+
+                const padding = player.size * 0.7;
+                player.x = Math.max(padding, Math.min(world.width - padding, player.x));
+                player.y = Math.max(UI_TOP_OFFSET + padding, Math.min(world.height - padding, player.y));
+
+                // Collisions
+
+                if (state === GAME_STATE.PLAYING) {
+                    for (let i = orbs.length - 1; i >= 0; i--) {
+                        const o = orbs[i];
+                        if (o.y > world.height + 40) {
+                            orbs.splice(i, 1);
+                            continue;
+                        }
+                        if (Math.hypot(o.x - player.x, o.y - player.y) < o.radius + player.size * 0.8) {
+                            runOrbsCollected++;
+                            meta.totalOrbs += 3;
+                            score += 25;
+                            sfxPickup();
+                            addExplosion(o.x, o.y, "34,197,94");
+                            orbs.splice(i, 1);
+                            updateOrbsUI();
+                        }
+                    }
+
+                    for (let i = shieldPickups.length - 1; i >= 0; i--) {
+                        const s = shieldPickups[i];
+                        if (Math.hypot(s.x - player.x, s.y - player.y) < s.size + player.size * 0.7) {
+                            shield.active = true;
+                            shield.time = 5;
+                            runShieldsPicked++;
+                            sfxShieldGain();
+                            addExplosion(s.x, s.y, "168,85,247");
+                            shieldPickups.splice(i, 1);
+                        }
+                    }
+
+                    if (shield.active) {
+                        shield.time -= dt;
+                        if (shield.time <= 0) shield.active = false;
+                    }
+                    renderShieldStatus();
+
+                    for (let i = enemies.length - 1; i >= 0; i--) {
+                        const en = enemies[i];
+                        if (en.y > world.height + 50) {
+                            enemies.splice(i, 1);
+                            continue;
+                        }
+                        const shipSize = player.size * 1.35;
+
+                        // ship hit points (FULL coverage)
+                        const shipPoints = [
+                            { x: player.x, y: player.y - shipSize * 0.9 },          // nose
+                            { x: player.x - shipSize * 0.85, y: player.y + shipSize * 0.45 }, // left wing
+                            { x: player.x + shipSize * 0.85, y: player.y + shipSize * 0.45 }, // right wing
+                            { x: player.x, y: player.y },                            // CENTER (IMPORTANT)
+                            { x: player.x, y: player.y + shipSize * 0.35 }           // lower body
+                        ];
+
+                        let hit = false;
+                        for (const p of shipPoints) {
+                            const d = Math.hypot(en.x - p.x, en.y - p.y);
+                            if (d < en.size * 0.95) {   // stronger, fair radius
+                                hit = true;
+                                break;
+                            }
+                        }
+
+
+                        if (hit) {
+                            if (shield.active) {
+                                shield.active = false;
+                                sfxShieldHit();
+                                addExplosion(en.x, en.y, "239,68,68");
+                                enemies.splice(i, 1);
+                                continue;
+                            }
+                            return endRun();
+                        }
+
+                    }
+                }
+            }
+            function returnToMenu() {
+                stopBackgroundMusic();
+
+                // hard reset gameplay state
+                score = 0;
+                elapsed = 0;
+                runOrbsCollected = 0;
+                runShieldsPicked = 0;
+                freezeTime = 0;
+
+                orbs.length = 0;
+                enemies.length = 0;
+                shieldPickups.length = 0;
+                particles.length = 0;
+
+                shield.active = false;
+                shield.time = 0;
+
+                inputs.up = inputs.down = inputs.left = inputs.right = false;
+
+                // reset player position (menu idle position)
+                player.x = world.width / 2;
+                player.y = UI_TOP_OFFSET + world.height * 0.6;
+                player.vx = 0;
+                player.vy = 0;
+
+                // rebuild clean menu world
+                prewarmMenuWorld();
+                enemySpawnCooldown = orbSpawnCooldown = shieldSpawnCooldown = 0;
+                menuPanel.style.display = "";
+                menuPanel.style.pointerEvents = "";
+                setState(GAME_STATE.MENU);
+            }
+            function startGame() {
+                firstPlayDone = true;
+                meta.firstPlayDone = true;
+                saveMeta();
+                reviveBtn.disabled = false;
+                reviveBtn.style.display = "";
+                if (loadingHint) loadingHint.classList.add("hidden");
+                menuPanel.classList.add("hidden");
+
+                score = 0;
+                elapsed = 0;
+                runOrbsCollected = 0;
+                runShieldsPicked = 0;
+
+                orbs.length = 0;
+                enemies.length = 0;
+                SAFE_LANE.width = Math.max(90, world.width * 0.22);
+                SAFE_LANE.x = SAFE_LANE.width / 2 + Math.random() * (world.width - SAFE_LANE.width);
+                SAFE_LANE.timer = isPortrait() ? 1.6 : 1.2;
+
+                shieldPickups.length = 0;
+                particles.length = 0;
+
+                player.x = world.width / 2;
+                player.y = UI_TOP_OFFSET + world.height * 0.6;
+                player.vx = 0;
+                player.vy = 0;
+
+                inputs.up = inputs.down = inputs.left = inputs.right = false;
+
+                hideAllPanels();
+                setState(GAME_STATE.PLAYING);
+
+                if (meta.startShieldLevel > 0) {
+                    shield.active = true;
+                    shield.time = meta.startShieldLevel === 1 ? 3 : 5;
+                } else {
+                    shield.active = false;
+                    shield.time = 0;
+                }
+
+                renderShieldStatus();
+                showTutorialIfNeeded();
+                startBackgroundMusic();
+                canvas.focus();
+            }
+            // main loop
+            function loop(timestamp) {
+                const dt = (timestamp - lastTime) / 1000 || 0;
+                lastTime = timestamp;
+
+                if (dt > 0 && dt < 1) update(dt);
+
+                // draw always so canvas stays responsive
+                ctx.save();
+                if (cameraShake > 0) {
+                    ctx.translate(
+                        (Math.random() - 0.5) * cameraShake,
+                        (Math.random() - 0.5) * cameraShake
+                    );
+                    cameraShake *= 0.85;
+                }
+                drawBackground(timestamp);
+
+                drawOrbs();
+                drawEnemies();
+                drawShieldPickups();
+                drawParticles(Math.min(dt, 0.033));
+                drawPlayer();
+                ctx.restore();
+
+                requestAnimationFrame(loop);
+            }
+            requestAnimationFrame(loop);
+
+            function endRun() {
+                freezeTime = 0.18;     // 180ms freeze
+                deathFlash = 0.45;    // red flash strength
+                cameraShake = 10;     // screen shake
+
+                stopBackgroundMusic();
+                const final = Math.floor(score);
+                if (final > bestScore) {
+                    saveBestScore(final); // updates bestScore and storage
+                }
+                setState(GAME_STATE.GAME_OVER);
+                sfxGameOver();
+                finalScoreText.textContent = `You scored ${final}`;
+                goBestScore.textContent = bestScore.toString();
+                goRunOrbs.textContent = runOrbsCollected.toString();
+                goRunTime.textContent = Math.floor(elapsed) + "s";
+                updateMissionsAfterRun(); updateOrbsUI(); updateAbilityUI();
+
+                // initial UI builder
+                function buildInitialUI() {
+                    updateOrbsUI();
+                    updateAbilityUI();
+                    setControlButtonsFromMeta();
+                    buildShopUI();
+                    buildMissionsUI();
+                    buildDailyUI();
+                    prewarmMenuWorld();
+                }
+                buildInitialUI();
+
+                // ensure canvas is focusable for keyboard controls
+                try { canvas.tabIndex = 0; } catch (e) { }
+            }
+        })(); 
+    </script>
+</body>
+
+</html>
+
+Neon Horror Runner is a fast-paced arcade survival game set in a corrupted neon void.
+Pilot your ship through shifting lanes, collect glowing orbs, and dodge cursed shards as the difficulty ramps up over
+time.
+Earn orbs during each run to unlock new hulls, upgrades, and abilities in the shop. Optional challenges and bonuses
+reward skillful play, while tight controls keep every run intense and replayable.
+Designed for both desktop and mobile, Neon Horror Runner focuses on reflexes, risk-reward decisions, and high-score
+chasing.
+
+
+Desktop
+W / A / S / D or Arrow Keys – Move the ship
+P or Esc – Pause / Resume
+Mouse (Drag mode) – Drag to move the ship (if enabled)
+Mobile / Touch
+Drag – Move the ship (cursor-style control)
+On-screen Joystick – Move the ship (can be switched in Settings)
+Shield Button – Activate a shield charge (when available)
